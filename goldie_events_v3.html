@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Goldie Events — Make it Golden</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,200;0,300;0,400;1,200;1,300;1,400&family=Montserrat:wght@100;200;300;400&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --gold:#C49A4A;--gold-l:#E8C97A;--gold-p:#F3ECE4;--gold-dim:rgba(196,154,74,.15);
+  --black:#060606;--black2:#0e0e0e;--char:#181818;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--black);color:var(--gold-p);font-family:'Montserrat',sans-serif;font-weight:300;overflow-x:hidden;cursor:none;}
+
+/* CURSOR */
+#cur{position:fixed;width:7px;height:7px;background:var(--gold);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);}
+#cur-r{position:fixed;width:38px;height:38px;border:1px solid rgba(196,154,74,.45);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:transform .15s ease,border-color .2s;}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:300;display:flex;align-items:center;justify-content:space-between;padding:2.2rem 5rem;transition:padding .4s,background .4s;}
+nav.solid{background:rgba(6,6,6,.96);padding:1.3rem 5rem;border-bottom:.5px solid rgba(196,154,74,.1);}
+.nav-logo{font-family:'Cormorant Garamond',serif;font-size:1.55rem;font-weight:300;color:var(--gold);letter-spacing:.22em;text-decoration:none;}
+.nav-links{display:flex;gap:2.8rem;list-style:none;}
+.nav-links a{font-size:.57rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(243,236,228,.55);text-decoration:none;transition:color .3s;}
+.nav-links a:hover{color:var(--gold);}
+.nav-cta{font-size:.57rem;letter-spacing:.2em;text-transform:uppercase;color:var(--black);background:var(--gold);padding:.75rem 2rem;text-decoration:none;transition:background .3s;}
+.nav-cta:hover{background:var(--gold-l);}
+
+/* ── CANVAS 3D ── */
+#canvas3d{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── PANELS ── */
+.panel{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;z-index:10;overflow:hidden;}
+
+/* HERO */
+.hero-wrap{text-align:center;max-width:1000px;padding:0 2rem;}
+.hero-pre{font-size:.56rem;letter-spacing:.42em;text-transform:uppercase;color:var(--gold);margin-bottom:2.5rem;opacity:0;transform:translateY(18px);animation:fadeUp .9s ease .4s forwards;}
+.hero-h1{font-family:'Cormorant Garamond',serif;font-size:clamp(5.5rem,16vw,14rem);font-weight:200;line-height:.88;color:var(--gold-p);letter-spacing:.06em;opacity:0;transform:translateY(40px);animation:fadeUp 1.2s ease .1s forwards;}
+.hero-h1 .gc{color:var(--gold);}
+.hero-rule{display:flex;align-items:center;justify-content:center;gap:1.8rem;margin:2rem 0;opacity:0;animation:fadeUp .9s ease .7s forwards;}
+.hr-line{width:65px;height:.5px;background:var(--gold);}
+.hr-tag{font-size:.59rem;letter-spacing:.35em;text-transform:uppercase;color:var(--gold);}
+.hero-sub{font-size:clamp(.78rem,1.1vw,.92rem);font-weight:200;color:rgba(243,236,228,.5);letter-spacing:.06em;max-width:460px;margin:0 auto 3.2rem;line-height:2;opacity:0;animation:fadeUp .9s ease 1s forwards;}
+.hero-btns{display:flex;gap:1.5rem;justify-content:center;opacity:0;animation:fadeUp .9s ease 1.3s forwards;}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0);}}
+
+/* SCROLL HINT */
+.s-hint{position:absolute;bottom:2.8rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.7rem;z-index:20;opacity:0;animation:fadeUp .9s ease 2s forwards;}
+.s-hint span{font-size:.5rem;letter-spacing:.3em;text-transform:uppercase;color:rgba(196,154,74,.4);}
+.s-bar{width:.5px;height:48px;background:linear-gradient(to bottom,var(--gold),transparent);animation:spulse 2s ease-in-out infinite;}
+@keyframes spulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* PROGRESS DOTS */
+.p-dots{position:fixed;right:3rem;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:1.1rem;z-index:200;}
+.p-dot{width:5px;height:5px;border-radius:50%;border:.5px solid rgba(196,154,74,.4);cursor:pointer;transition:all .35s;}
+.p-dot.on{background:var(--gold);border-color:var(--gold);transform:scale(1.5);}
+
+/* SIDE LINE */
+.side-l{position:fixed;left:2.5rem;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:1.2rem;z-index:200;}
+.sl-bar{width:.5px;height:55px;background:linear-gradient(to bottom,var(--gold),transparent);}
+.sl-txt{font-size:.44rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(196,154,74,.3);writing-mode:vertical-rl;}
+
+/* ── SECTION COMÚN ── */
+.s-eye{font-size:.56rem;letter-spacing:.38em;text-transform:uppercase;color:var(--gold);margin-bottom:1.6rem;display:block;}
+.s-h2{font-family:'Cormorant Garamond',serif;font-size:clamp(2.8rem,6vw,5.5rem);font-weight:200;line-height:1.05;color:var(--gold-p);letter-spacing:.04em;margin-bottom:1.8rem;}
+.s-h2 em{font-style:italic;color:var(--gold);}
+.s-p{font-size:clamp(.76rem,1vw,.88rem);font-weight:200;color:rgba(243,236,228,.48);line-height:2.1;letter-spacing:.04em;margin-bottom:2.5rem;}
+
+/* BOTONES */
+.btn-g{font-size:.56rem;letter-spacing:.22em;text-transform:uppercase;color:var(--black);background:var(--gold);padding:.9rem 2.6rem;text-decoration:none;transition:background .3s,transform .2s;display:inline-block;}
+.btn-g:hover{background:var(--gold-l);transform:translateY(-2px);}
+.btn-o{font-size:.56rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);border:.5px solid rgba(196,154,74,.4);padding:.9rem 2.6rem;text-decoration:none;transition:border-color .3s;display:inline-block;}
+.btn-o:hover{border-color:var(--gold);}
+.brow{display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;}
+
+/* ── PANEL 2 — FOTOMATÓN ── */
+.p2-layout{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:1300px;margin:0 auto;width:100%;min-height:100vh;align-items:stretch;}
+.p2-visual{position:relative;overflow:hidden;background:var(--char);display:flex;align-items:center;justify-content:center;}
+.p2-scene{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+/* Fotomatón SVG 3D */
+.booth-wrap{position:relative;width:320px;height:480px;transform-style:preserve-3d;animation:boothFloat 6s ease-in-out infinite;}
+@keyframes boothFloat{0%,100%{transform:translateY(0) rotateY(-5deg)}50%{transform:translateY(-18px) rotateY(5deg)}}
+.booth-3d{width:100%;height:100%;position:relative;}
+/* Luces del photocall */
+.lights-row{display:flex;justify-content:space-around;margin-bottom:12px;}
+.light-bulb{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ffe8a0 0%,var(--gold) 50%,rgba(196,154,74,0) 100%);box-shadow:0 0 12px 4px rgba(196,154,74,.6);animation:lightPulse 1.8s ease-in-out infinite;}
+.light-bulb:nth-child(2){animation-delay:.3s;}
+.light-bulb:nth-child(3){animation-delay:.6s;}
+.light-bulb:nth-child(4){animation-delay:.9s;}
+.light-bulb:nth-child(5){animation-delay:1.2s;}
+@keyframes lightPulse{0%,100%{box-shadow:0 0 10px 3px rgba(196,154,74,.5)}50%{box-shadow:0 0 20px 8px rgba(196,154,74,.8)}}
+/* Cortina photocall */
+.curtain-wrap{position:relative;margin-bottom:0;}
+.curtain{width:100%;height:300px;background:linear-gradient(180deg,#1a0a0a 0%,#2a1010 100%);position:relative;overflow:hidden;border-top:3px solid var(--gold);}
+.curtain::before,.curtain::after{content:'';position:absolute;top:0;width:50%;height:100%;background:repeating-linear-gradient(90deg,rgba(0,0,0,.4) 0px,transparent 12px,rgba(0,0,0,.4) 24px);border-radius:0 0 40% 0;}
+.curtain::before{left:0;transform-origin:top left;background:linear-gradient(160deg,#3d0f0f 0%,#1a0505 60%,transparent 100%);clip-path:polygon(0 0,100% 0,85% 100%,0 100%);}
+.curtain::after{right:0;background:linear-gradient(200deg,#3d0f0f 0%,#1a0505 60%,transparent 100%);clip-path:polygon(15% 0,100% 0,100% 100%,0 100%);}
+.curtain-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;}
+.curtain-logo{font-family:'Cormorant Garamond',serif;font-size:2.8rem;font-weight:200;color:rgba(196,154,74,.9);letter-spacing:.15em;text-shadow:0 0 30px rgba(196,154,74,.5);}
+/* Flores decorativas SVG */
+.flowers-row{display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px;margin-top:-20px;position:relative;z-index:3;}
+.flower{font-size:2rem;filter:drop-shadow(0 2px 8px rgba(196,154,74,.3));animation:flowerSway 4s ease-in-out infinite;}
+.flower:nth-child(2){animation-delay:.5s;font-size:1.5rem;}
+.flower:nth-child(3){animation-delay:1s;}
+.flower:nth-child(4){animation-delay:.7s;font-size:1.5rem;}
+.flower:nth-child(5){animation-delay:.3s;}
+@keyframes flowerSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+/* Alfombra roja */
+.carpet{width:70%;height:60px;background:linear-gradient(to right,#3d0808,#8b1a1a,#3d0808);margin:0 auto;position:relative;border-top:3px solid rgba(196,154,74,.6);}
+.carpet::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);}
+/* Luces laterales (focos) */
+.focos{display:flex;justify-content:space-between;align-items:flex-start;padding:0 5px;}
+.foco{width:28px;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.foco-head{width:20px;height:24px;background:linear-gradient(180deg,#444 0%,#222 100%);border-radius:4px 4px 0 0;border:1px solid rgba(196,154,74,.3);}
+.foco-light{width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:40px solid rgba(196,154,74,.15);filter:blur(3px);}
+.foco-stand{width:3px;height:80px;background:linear-gradient(to bottom,#555,#222);margin:0 auto;}
+
+.p2-content{padding:6rem 5rem;display:flex;flex-direction:column;justify-content:center;background:var(--black2);}
+.p2-num{font-family:'Cormorant Garamond',serif;font-size:7rem;font-weight:200;color:rgba(196,154,74,.06);line-height:1;margin-bottom:-.5rem;}
+.feat-list{list-style:none;margin:2rem 0 3rem;}
+.feat-list li{font-size:.72rem;letter-spacing:.05em;color:rgba(243,236,228,.6);padding:.85rem 0;border-bottom:.5px solid rgba(196,154,74,.08);display:flex;align-items:center;gap:1.2rem;}
+.feat-list li::before{content:'';display:block;width:22px;height:.5px;background:var(--gold);flex-shrink:0;}
+
+/* ── PANEL 3 — VIDEO ZONE ── */
+.p3-inner{max-width:900px;text-align:center;padding:0 2rem;}
+.vz-badge{display:inline-block;font-size:.5rem;letter-spacing:.28em;text-transform:uppercase;color:var(--black);background:var(--gold);padding:.4rem 1.3rem;margin-bottom:2.5rem;}
+/* GoPro 3D */
+.gopro-scene{position:relative;margin:3rem auto;width:280px;height:200px;transform-style:preserve-3d;perspective:800px;}
+.gopro-wrap{width:100%;height:100%;transform-style:preserve-3d;animation:goProFloat 5s ease-in-out infinite;}
+@keyframes goProFloat{0%,100%{transform:rotateX(5deg) rotateY(-15deg) translateY(0)}50%{transform:rotateX(-3deg) rotateY(15deg) translateY(-15px)}}
+.gopro-body{width:180px;height:130px;background:linear-gradient(135deg,#2a2a2a 0%,#1a1a1a 100%);border-radius:12px;border:1.5px solid rgba(196,154,74,.3);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 30px rgba(196,154,74,.05);}
+.gopro-lens{width:65px;height:65px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#1a3a5c 0%,#0a1a2c 40%,#050d15 100%);border:3px solid rgba(196,154,74,.4);box-shadow:inset 0 0 20px rgba(0,0,0,.8),0 0 15px rgba(196,154,74,.2);position:relative;}
+.gopro-lens::after{content:'';position:absolute;top:15%;left:20%;width:25%;height:25%;border-radius:50%;background:rgba(255,255,255,.15);}
+.gopro-rec{position:absolute;top:8px;right:10px;width:8px;height:8px;border-radius:50%;background:#ff3333;box-shadow:0 0 8px #ff3333;animation:recBlink 1.2s ease-in-out infinite;}
+@keyframes recBlink{0%,100%{opacity:1}50%{opacity:.2}}
+.gopro-btn{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);width:42px;height:14px;background:var(--gold);border-radius:3px;box-shadow:0 4px 12px rgba(196,154,74,.4);}
+/* Tablet */
+.tablet-wrap{margin:2rem auto 0;position:relative;width:200px;}
+.tablet{width:100%;height:130px;background:linear-gradient(135deg,#222,#111);border-radius:10px;border:1.5px solid rgba(196,154,74,.25);display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+.tablet-screen{width:calc(100% - 14px);height:calc(100% - 14px);background:linear-gradient(135deg,#0a0e1a,#050810);border-radius:7px;display:flex;align-items:center;justify-content:center;}
+.tablet-play-btn{width:52px;height:52px;border-radius:50%;border:1.5px solid var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .3s;background:rgba(196,154,74,.08);}
+.tablet-play-btn:hover{background:rgba(196,154,74,.2);transform:scale(1.1);}
+.tablet-play-icon{width:0;height:0;border-style:solid;border-width:10px 0 10px 18px;border-color:transparent transparent transparent var(--gold);margin-left:3px;}
+.vz-timer{font-size:.58rem;letter-spacing:.2em;color:rgba(196,154,74,.45);margin-top:1.5rem;}
+.vz-arrow{position:absolute;width:2px;height:80px;background:linear-gradient(to bottom,rgba(196,154,74,.6),transparent);left:50%;transform:translateX(-50%);top:-90px;}
+.vz-arrow::before{content:'';position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid rgba(196,154,74,.6);}
+
+/* ── PANEL 4 — IMPRESIONES ── */
+.p4-bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(196,154,74,.07) 0%,transparent 65%);z-index:0;}
+.p4-inner{max-width:1200px;margin:0 auto;text-align:center;padding:6rem 2rem;position:relative;z-index:1;}
+.prints-showcase{display:flex;gap:1.5rem;justify-content:center;align-items:flex-end;margin:3.5rem 0;flex-wrap:wrap;}
+/* Foto impresa 3D */
+.photo-print{background:linear-gradient(135deg,#1a1a1a,#111);border:.5px solid rgba(196,154,74,.15);padding:12px 12px 32px;transform-origin:bottom center;transition:transform .5s ease,box-shadow .5s ease;cursor:default;position:relative;}
+.photo-print:nth-child(1){transform:rotate(-6deg) translateY(15px);}
+.photo-print:nth-child(2){transform:rotate(2deg);z-index:2;}
+.photo-print:nth-child(3){transform:rotate(-2deg) translateY(8px);}
+.photo-print:nth-child(4){transform:rotate(5deg) translateY(20px);}
+.photo-print:nth-child(5){transform:rotate(-4deg) translateY(12px);}
+.photo-print:hover{transform:rotate(0) translateY(-20px) scale(1.05) !important;z-index:10;box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 30px rgba(196,154,74,.1);}
+.photo-img{width:120px;height:90px;background:linear-gradient(135deg,var(--char),#222);display:flex;align-items:center;justify-content:center;font-size:2.5rem;opacity:.7;}
+.photo-label{font-size:.55rem;letter-spacing:.18em;text-transform:uppercase;color:rgba(196,154,74,.45);text-align:center;margin-top:8px;}
+/* Imán */
+.magnet-item{background:linear-gradient(135deg,#1a1a1a,#111);border:.5px solid rgba(196,154,74,.2);padding:10px;width:100px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:all .4s;cursor:default;border-radius:4px;}
+.magnet-item:hover{border-color:var(--gold);transform:translateY(-10px);box-shadow:0 15px 40px rgba(0,0,0,.4);}
+.magnet-icon{font-size:2rem;}
+.magnet-label{font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:rgba(196,154,74,.4);}
+
+/* ── PANEL 5 — PROCESO ── */
+.p5-inner{max-width:1100px;margin:0 auto;text-align:center;padding:0 2rem;}
+.steps-timeline{display:flex;gap:0;justify-content:center;margin:4rem 0;position:relative;}
+.steps-timeline::before{content:'';position:absolute;top:32px;left:10%;right:10%;height:.5px;background:linear-gradient(to right,transparent,rgba(196,154,74,.25),transparent);}
+.step-t{flex:1;max-width:240px;padding:0 2rem;text-align:center;}
+.step-circle{width:65px;height:65px;border:.5px solid rgba(196,154,74,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 2rem;position:relative;z-index:1;background:var(--black);transition:all .4s;}
+.step-circle:hover{border-color:var(--gold);background:rgba(196,154,74,.05);}
+.step-n{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:200;color:var(--gold);}
+.step-title{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:300;color:var(--gold-p);letter-spacing:.05em;margin-bottom:.7rem;}
+.step-desc{font-size:.68rem;line-height:1.9;color:rgba(243,236,228,.38);letter-spacing:.03em;}
+
+/* ── PANEL 6 — TESTIMONIOS ── */
+.t-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;max-width:1100px;margin:4rem auto 0;}
+.t-card{background:rgba(196,154,74,.03);border:.5px solid rgba(196,154,74,.1);padding:2.8rem 2rem;transition:all .4s;}
+.t-card:hover{border-color:rgba(196,154,74,.25);background:rgba(196,154,74,.05);}
+.t-quote{font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-style:italic;line-height:1.75;color:rgba(243,236,228,.65);margin-bottom:1.8rem;}
+.t-stars{color:var(--gold);font-size:.7rem;letter-spacing:.15em;margin-bottom:.8rem;}
+.t-author{font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);}
+.t-event{font-size:.58rem;color:rgba(243,236,228,.25);margin-top:.25rem;letter-spacing:.08em;}
+
+/* ── PANEL 7 — CTA FINAL ── */
+.p7-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 50%,rgba(196,154,74,.1) 0%,transparent 60%);z-index:0;}
+.p7-inner{position:relative;z-index:1;text-align:center;max-width:900px;padding:0 2rem;}
+.cta-h{font-family:'Cormorant Garamond',serif;font-size:clamp(3rem,8.5vw,8rem);font-weight:200;line-height:.95;color:var(--gold-p);letter-spacing:.04em;margin-bottom:1.5rem;}
+.cta-h em{font-style:italic;color:var(--gold);}
+.cta-s{font-size:.65rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(196,154,74,.38);margin-bottom:4rem;}
+.cta-email{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-style:italic;color:rgba(243,236,228,.25);margin-top:3.5rem;letter-spacing:.05em;}
+.cta-email a{color:var(--gold);text-decoration:none;transition:opacity .3s;}
+.cta-email a:hover{opacity:.65;}
+
+/* FOOTER */
+footer{background:var(--black2);border-top:.5px solid rgba(196,154,74,.07);padding:4rem 5rem;}
+.f-inner{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:4rem;max-width:1200px;margin:0 auto;}
+.f-logo{font-family:'Cormorant Garamond',serif;font-size:1.9rem;font-weight:200;color:var(--gold);letter-spacing:.15em;display:block;margin-bottom:.4rem;}
+.f-tag{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:.85rem;color:rgba(196,154,74,.3);}
+.f-brand p{font-size:.7rem;color:rgba(243,236,228,.28);line-height:1.9;margin-top:1rem;letter-spacing:.03em;}
+.f-col h4{font-size:.55rem;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);margin-bottom:1.3rem;}
+.f-col ul{list-style:none;}
+.f-col li{font-size:.7rem;color:rgba(243,236,228,.3);padding:.35rem 0;transition:color .3s;cursor:default;}
+.f-col li:hover{color:var(--gold);}
+.f-bottom{max-width:1200px;margin:2.5rem auto 0;padding-top:2rem;border-top:.5px solid rgba(196,154,74,.06);display:flex;justify-content:space-between;align-items:center;}
+.f-bottom p{font-size:.58rem;color:rgba(243,236,228,.18);letter-spacing:.08em;}
+.f-btag{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:.82rem;color:rgba(196,154,74,.28);}
+
+/* SCROLL REVEAL */
+.sr{opacity:0;transform:translateY(45px);transition:opacity .95s cubic-bezier(.16,1,.3,1),transform .95s cubic-bezier(.16,1,.3,1);}
+.sr.vis{opacity:1;transform:translateY(0);}
+.d1{transition-delay:.1s}.d2{transition-delay:.2s}.d3{transition-delay:.3s}.d4{transition-delay:.4s}.d5{transition-delay:.5s}
+
+/* GOLDEN PARTICLES */
+.gp{position:absolute;border-radius:50%;background:var(--gold);pointer-events:none;opacity:0;animation:gFloat var(--d) var(--dl) ease-in infinite;}
+@keyframes gFloat{0%{transform:translateY(110vh);opacity:0}10%{opacity:.7}90%{opacity:.15}100%{transform:translateY(-10vh) translateX(var(--dx));opacity:0}}
+
+/* DECORATIVE LINES */
+.deco-line{position:absolute;background:linear-gradient(to right,transparent,rgba(196,154,74,.12),transparent);height:.5px;width:100%;pointer-events:none;}
+
+/* MARQUEE */
+.marquee-wrap{overflow:hidden;border-top:.5px solid rgba(196,154,74,.08);border-bottom:.5px solid rgba(196,154,74,.08);padding:.8rem 0;background:rgba(196,154,74,.02);}
+.marquee-inner{display:flex;gap:4rem;animation:marquee 20s linear infinite;white-space:nowrap;}
+.marquee-inner span{font-size:.58rem;letter-spacing:.25em;text-transform:uppercase;color:rgba(196,154,74,.35);}
+.marquee-inner .sep{color:var(--gold);}
+@keyframes marquee{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+</style>
+</head>
+<body>
+
+<div id="cur"></div>
+<div id="cur-r"></div>
+
+<!-- THREE.JS CANVAS -->
+<canvas id="canvas3d"></canvas>
+
+<!-- SIDE LINE -->
+<div class="side-l"><div class="sl-bar"></div><span class="sl-txt">Goldie Events</span></div>
+
+<!-- PROGRESS DOTS -->
+<div class="p-dots" id="pdots"></div>
+
+<!-- NAV -->
+<nav id="nav">
+  <a href="#p1" class="nav-logo">GOLDIE</a>
+  <ul class="nav-links">
+    <li><a href="#p2">Fotomatón</a></li>
+    <li><a href="#p3">Video Zone</a></li>
+    <li><a href="#p4">Recuerdos</a></li>
+    <li><a href="#p5">Proceso</a></li>
+  </ul>
+  <a href="#p7" class="nav-cta">Reservar fecha</a>
+</nav>
+
+<!-- ══ PANEL 1 — HERO ══ -->
+<section class="panel" id="p1" data-idx="0" style="min-height:100vh;">
+  <div id="particles-hero" style="position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;"></div>
+  <div class="hero-wrap" style="position:relative;z-index:5;">
+    <span class="hero-pre">Fotomatón & Video Zone Premium · Madrid</span>
+    <h1 class="hero-h1">GOL<span class="gc">DIE</span></h1>
+    <div class="hero-rule">
+      <span class="hr-line"></span>
+      <span class="hr-tag">Make it golden</span>
+      <span class="hr-line"></span>
+    </div>
+    <p class="hero-sub">La experiencia fotográfica más exclusiva para celebraciones que merecen ser recordadas para siempre.</p>
+    <div class="hero-btns">
+      <a href="#p7" class="btn-g">Reservar mi fecha</a>
+      <a href="#p2" class="btn-o">Descubrir más</a>
+    </div>
+  </div>
+  <div class="s-hint" style="z-index:5;"><span>Scroll</span><div class="s-bar"></div></div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-inner">
+    <span>Fotomatón Premium</span><span class="sep">✦</span>
+    <span>Video Zone</span><span class="sep">✦</span>
+    <span>Impresiones a medida</span><span class="sep">✦</span>
+    <span>Photocall de lujo</span><span class="sep">✦</span>
+    <span>Alfombra roja</span><span class="sep">✦</span>
+    <span>Cámara lenta</span><span class="sep">✦</span>
+    <span>Make it golden</span><span class="sep">✦</span>
+    <span>Fotomatón Premium</span><span class="sep">✦</span>
+    <span>Video Zone</span><span class="sep">✦</span>
+    <span>Impresiones a medida</span><span class="sep">✦</span>
+    <span>Photocall de lujo</span><span class="sep">✦</span>
+    <span>Alfombra roja</span><span class="sep">✦</span>
+    <span>Cámara lenta</span><span class="sep">✦</span>
+    <span>Make it golden</span><span class="sep">✦</span>
+  </div>
+</div>
+
+<!-- ══ PANEL 2 — FOTOMATÓN ══ -->
+<section class="panel" id="p2" data-idx="1" style="padding:0;align-items:stretch;">
+  <div class="p2-layout">
+    <!-- Visual 3D izquierda -->
+    <div class="p2-visual">
+      <div class="p2-scene" style="padding:3rem;">
+        <div class="booth-wrap">
+          <div class="booth-3d">
+            <!-- Focos arriba -->
+            <div class="focos">
+              <div class="foco"><div class="foco-head"></div><div class="foco-light"></div><div class="foco-stand"></div></div>
+              <div class="foco" style="opacity:0;"></div>
+              <div class="foco"><div class="foco-head"></div><div class="foco-light"></div><div class="foco-stand"></div></div>
+            </div>
+            <!-- Luces marquesina -->
+            <div class="lights-row">
+              <div class="light-bulb"></div><div class="light-bulb"></div><div class="light-bulb"></div><div class="light-bulb"></div><div class="light-bulb"></div>
+            </div>
+            <!-- Cortina principal -->
+            <div class="curtain-wrap">
+              <div class="curtain">
+                <div class="curtain-center">
+                  <span class="curtain-logo">G</span>
+                </div>
+              </div>
+              <!-- Flores -->
+              <div class="flowers-row">
+                <span class="flower">🌸</span>
+                <span class="flower">🌹</span>
+                <span class="flower">✿</span>
+                <span class="flower">🌸</span>
+                <span class="flower">🌺</span>
+              </div>
+            </div>
+            <!-- Alfombra roja -->
+            <div class="carpet"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Glow de fondo -->
+      <div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:200px;height:100px;background:radial-gradient(ellipse,rgba(196,154,74,.15) 0%,transparent 70%);pointer-events:none;"></div>
+    </div>
+    <!-- Contenido derecha -->
+    <div class="p2-content">
+      <div class="p2-num sr">01</div>
+      <span class="s-eye sr d1">El Fotomatón</span>
+      <h2 class="s-h2 sr d2">Una escena <em>diseñada</em><br>para brillar</h2>
+      <p class="s-p sr d3">Máquina negra de alto diseño, focos de estudio profesionales, photocall con cortinas de terciopelo y flores cuidadas al detalle, y alfombra roja. Una experiencia que comienza antes de hacer la primera foto.</p>
+      <ul class="feat-list sr d4">
+        <li>Máquina premium con diseño exclusivo</li>
+        <li>Focos de estudio profesionales</li>
+        <li>Photocall con cortinas y flores</li>
+        <li>Alfombra roja y ambiente VIP</li>
+        <li>Impresiones instantáneas personalizadas</li>
+      </ul>
+      <div class="sr d5"><a href="#p7" class="btn-g">Quiero esto en mi evento</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PANEL 3 — VIDEO ZONE ══ -->
+<section class="panel" id="p3" data-idx="2" style="background:var(--black2);">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 40%,rgba(196,154,74,.08) 0%,transparent 60%);"></div>
+  <div class="p3-inner" style="position:relative;z-index:1;">
+    <div class="sr"><span class="vz-badge">Exclusivo · Nuevo</span></div>
+    <h2 class="s-h2 sr d1">La <em>Video Zone</em><br>que lo cambia todo</h2>
+    <p class="s-p sr d2" style="max-width:560px;margin:0 auto 2rem;">Accede desde la tablet, pulsa el botón y la GoPro en picado captura 15 segundos de tu mejor momento en cámara lenta. Un vídeo tuyo, de tu noche, para siempre.</p>
+
+    <!-- GoPro 3D + flecha + Tablet -->
+    <div class="gopro-scene sr d3">
+      <div class="gopro-wrap">
+        <div class="gopro-body">
+          <div class="gopro-lens"></div>
+          <div class="gopro-rec"></div>
+          <div class="gopro-btn"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sr d4" style="position:relative;margin-top:1rem;">
+      <div class="vz-arrow"></div>
+      <div class="tablet-wrap">
+        <div class="tablet">
+          <div class="tablet-screen">
+            <div class="tablet-play-btn">
+              <div class="tablet-play-icon"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="vz-timer sr d5" style="margin-top:1.5rem;">GoPro en picado · 15 seg · Cámara lenta · Acceso por tablet</p>
+    <div class="sr d5" style="margin-top:2.5rem;"><a href="#p7" class="btn-g">Añadir Video Zone</a></div>
+  </div>
+</section>
+
+<!-- ══ PANEL 4 — IMPRESIONES ══ -->
+<section class="panel" id="p4" data-idx="3" style="padding:8rem 2rem;">
+  <div class="p4-bg"></div>
+  <div class="p4-inner">
+    <span class="s-eye sr">Recuerdos físicos</span>
+    <h2 class="s-h2 sr d1">Impresiones que<br><em>permanecen</em></h2>
+    <p class="s-p sr d2" style="max-width:560px;margin:0 auto 1rem;">Cada recuerdo con el diseño, formato y acabado que imagines. Personalización total para que cada detalle hable de tu celebración.</p>
+
+    <!-- Fotos apiladas efecto 3D -->
+    <div class="prints-showcase sr d3">
+      <div class="photo-print">
+        <div class="photo-img">🌸</div>
+        <div class="photo-label">Fotografía</div>
+      </div>
+      <div class="photo-print">
+        <div class="photo-img">💛</div>
+        <div class="photo-label">Pack Bodas</div>
+      </div>
+      <div class="photo-print" style="z-index:3;">
+        <div class="photo-img">✨</div>
+        <div class="photo-label">Cumpleaños</div>
+      </div>
+      <div class="photo-print">
+        <div class="photo-img">🥂</div>
+        <div class="photo-label">Celebración</div>
+      </div>
+      <div class="photo-print">
+        <div class="photo-img">🌹</div>
+        <div class="photo-label">Comunión</div>
+      </div>
+    </div>
+
+    <!-- Otros formatos -->
+    <div class="sr d4" style="display:flex;gap:1.2rem;justify-content:center;flex-wrap:wrap;margin-top:2.5rem;">
+      <div class="magnet-item"><div class="magnet-icon">🧲</div><div class="magnet-label">Imanes</div></div>
+      <div class="magnet-item"><div class="magnet-icon">📌</div><div class="magnet-label">Pins</div></div>
+      <div class="magnet-item"><div class="magnet-icon">🖼️</div><div class="magnet-label">Cuadros</div></div>
+      <div class="magnet-item"><div class="magnet-icon">🎴</div><div class="magnet-label">Postales</div></div>
+      <div class="magnet-item"><div class="magnet-icon">📦</div><div class="magnet-label">Custom</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PANEL 5 — PROCESO ══ -->
+<section class="panel" id="p5" data-idx="4" style="background:var(--black2);padding:8rem 2rem;">
+  <div class="p5-inner">
+    <span class="s-eye sr">Sin complicaciones</span>
+    <h2 class="s-h2 sr d1">Cómo <em>funciona</em></h2>
+    <div class="steps-timeline sr d2">
+      <div class="step-t">
+        <div class="step-circle"><span class="step-n">01</span></div>
+        <div class="step-title">Contacta</div>
+        <div class="step-desc">Cuéntanos tu celebración, fecha y lo que imaginas. Respondemos en menos de 24h.</div>
+      </div>
+      <div class="step-t">
+        <div class="step-circle"><span class="step-n">02</span></div>
+        <div class="step-title">Diseñamos</div>
+        <div class="step-desc">Personalizamos cada detalle del set, las impresiones y la experiencia para ti.</div>
+      </div>
+      <div class="step-t">
+        <div class="step-circle"><span class="step-n">03</span></div>
+        <div class="step-title">Montamos</div>
+        <div class="step-desc">Llegamos, montamos todo y lo dejamos perfecto antes de que lleguen tus invitados.</div>
+      </div>
+      <div class="step-t">
+        <div class="step-circle"><span class="step-n">04</span></div>
+        <div class="step-title">Disfrutas</div>
+        <div class="step-desc">Tú y tus invitados vivís la experiencia. Nosotros nos encargamos del resto.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PANEL 6 — TESTIMONIOS ══ -->
+<section class="panel" id="p6" data-idx="5" style="padding:8rem 4rem;">
+  <div style="max-width:1200px;margin:0 auto;width:100%;">
+    <div style="text-align:center;" class="sr">
+      <span class="s-eye">Lo que dicen</span>
+      <h2 class="s-h2">Celebraciones que <em>brillaron</em></h2>
+    </div>
+    <div class="t-grid">
+      <div class="t-card sr d1">
+        <p class="t-quote">"Todos los invitados se quedaron alucinados. El fotomatón de Goldie es otra dimensión comparado con lo que habíamos visto antes en otras bodas."</p>
+        <div class="t-stars">★ ★ ★ ★ ★</div>
+        <p class="t-author">Laura & Carlos</p>
+        <p class="t-event">Boda · Octubre 2024</p>
+      </div>
+      <div class="t-card sr d2">
+        <p class="t-quote">"La Video Zone fue lo más del cumpleaños. Todo el mundo quería repetir. Los vídeos en cámara lenta son una pasada que guardamos todos."</p>
+        <div class="t-stars">★ ★ ★ ★ ★</div>
+        <p class="t-author">María G.</p>
+        <p class="t-event">40 Cumpleaños · Madrid</p>
+      </div>
+      <div class="t-card sr d3">
+        <p class="t-quote">"El photocall era tan bonito que se convirtió en la decoración del evento. Profesionales de verdad, cuidando cada detalle sin que yo tuviera que preocuparme."</p>
+        <div class="t-stars">★ ★ ★ ★ ★</div>
+        <p class="t-author">Sofía R.</p>
+        <p class="t-event">Comunión · Mayo 2024</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PANEL 7 — CTA FINAL ══ -->
+<section class="panel" id="p7" data-idx="6" style="min-height:100vh;">
+  <div class="p7-bg"></div>
+  <div class="p7-inner">
+    <h2 class="cta-h sr">¿Lista para tu<br><em>momento dorado?</em></h2>
+    <p class="cta-s sr d1">Fechas limitadas · Madrid y alrededores</p>
+    <div class="brow sr d2">
+      <a href="mailto:hola@goldieevents.es" class="btn-g">Solicitar presupuesto</a>
+      <a href="https://instagram.com/goldieevents" class="btn-o">@goldieevents</a>
+    </div>
+    <p class="cta-email sr d3">o escríbenos a <a href="mailto:hola@goldieevents.es">hola@goldieevents.es</a></p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="f-inner">
+    <div class="f-brand">
+      <span class="f-logo">GOLDIE</span>
+      <span class="f-tag">make it golden</span>
+      <p>Fotomatón premium, Video Zone y recuerdos a medida para celebraciones que merecen brillar. Madrid y alrededores.</p>
+    </div>
+    <div class="f-col"><h4>Servicios</h4><ul><li>Fotomatón Premium</li><li>Video Zone</li><li>Impresiones</li><li>Pack Completo</li></ul></div>
+    <div class="f-col"><h4>Eventos</h4><ul><li>Cumpleaños</li><li>Bodas</li><li>Comuniones</li><li>Corporativos</li></ul></div>
+    <div class="f-col"><h4>Contacto</h4><ul><li>hola@goldieevents.es</li><li>@goldieevents</li><li>Madrid</li></ul></div>
+  </div>
+  <div class="f-bottom">
+    <p>© 2025 Goldie Events · Todos los derechos reservados</p>
+    <span class="f-btag">make it golden</span>
+  </div>
+</footer>
+
+<script>
+// ── CURSOR ──
+const cur=document.getElementById('cur'),curR=document.getElementById('cur-r');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px';});
+(function t(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;curR.style.left=rx+'px';curR.style.top=ry+'px';requestAnimationFrame(t);})();
+document.querySelectorAll('a,button').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{curR.style.transform='translate(-50%,-50%) scale(2)';cur.style.opacity='0';});
+  el.addEventListener('mouseleave',()=>{curR.style.transform='translate(-50%,-50%) scale(1)';cur.style.opacity='1';});
+});
+
+// ── NAV ──
+const nav=document.getElementById('nav');
+window.addEventListener('scroll',()=>nav.classList.toggle('solid',scrollY>60),{passive:true});
+
+// ── THREE.JS BACKGROUND SCENE ──
+(function(){
+  const canvas=document.getElementById('canvas3d');
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);
+  camera.position.z=5;
+
+  // Luces
+  const ambLight=new THREE.AmbientLight(0xC49A4A,.15);
+  scene.add(ambLight);
+  const pointLight=new THREE.PointLight(0xC49A4A,1.2,20);
+  pointLight.position.set(3,4,3);
+  scene.add(pointLight);
+  const pointLight2=new THREE.PointLight(0xE8C97A,.6,15);
+  pointLight2.position.set(-4,-2,2);
+  scene.add(pointLight2);
+
+  const gold=new THREE.MeshStandardMaterial({color:0xC49A4A,metalness:.9,roughness:.15});
+  const goldWire=new THREE.MeshStandardMaterial({color:0xC49A4A,metalness:.8,roughness:.2,wireframe:true,transparent:true,opacity:.3});
+  const darkGold=new THREE.MeshStandardMaterial({color:0x8a6a20,metalness:.95,roughness:.1});
+
+  const objects=[];
+
+  // ── DIAMANTES ──
+  for(let i=0;i<8;i++){
+    const geo=new THREE.OctahedronGeometry(.12+Math.random()*.18,0);
+    const mat=i%2===0?gold:goldWire;
+    const m=new THREE.Mesh(geo,mat);
+    m.position.set((Math.random()-.5)*12,(Math.random()-.5)*8,(Math.random()-.5)*4-1);
+    m.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
+    objects.push({mesh:m,rx:.003+Math.random()*.008,ry:.005+Math.random()*.01,rz:.002+Math.random()*.006,floatSpeed:.3+Math.random()*.5,floatAmp:.15+Math.random()*.3,phase:Math.random()*Math.PI*2});
+    scene.add(m);
+  }
+
+  // ── ESTRELLAS / DESTELLOS ──
+  for(let i=0;i<6;i++){
+    // Estrella de 4 puntas (geometría personalizada)
+    const shape=new THREE.Shape();
+    const r1=.18,r2=.06,pts=8;
+    for(let j=0;j<pts;j++){
+      const angle=(j/pts)*Math.PI*2;
+      const r=j%2===0?r1:r2;
+      const x=Math.cos(angle)*r, y=Math.sin(angle)*r;
+      j===0?shape.moveTo(x,y):shape.lineTo(x,y);
+    }
+    shape.closePath();
+    const extGeo=new THREE.ExtrudeGeometry(shape,{depth:.03,bevelEnabled:false});
+    const star=new THREE.Mesh(extGeo,gold);
+    star.position.set((Math.random()-.5)*14,(Math.random()-.5)*9,(Math.random()-.5)*3-2);
+    star.rotation.z=Math.random()*Math.PI;
+    objects.push({mesh:star,rx:.001,ry:.006+Math.random()*.008,rz:.004+Math.random()*.006,floatSpeed:.4+Math.random()*.4,floatAmp:.12+Math.random()*.2,phase:Math.random()*Math.PI*2});
+    scene.add(star);
+  }
+
+  // ── ANILLOS ──
+  for(let i=0;i<5;i++){
+    const geo=new THREE.TorusGeometry(.18+Math.random()*.15,.025,16,50);
+    const m=new THREE.Mesh(geo,i%2===0?gold:darkGold);
+    m.position.set((Math.random()-.5)*12,(Math.random()-.5)*8,(Math.random()-.5)*4-1);
+    m.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
+    objects.push({mesh:m,rx:.004+Math.random()*.008,ry:.006+Math.random()*.01,rz:.003,floatSpeed:.35+Math.random()*.4,floatAmp:.18+Math.random()*.25,phase:Math.random()*Math.PI*2});
+    scene.add(m);
+  }
+
+  // ── CÁMARA 3D (caja simple) ──
+  const camGroup=new THREE.Group();
+  // Cuerpo
+  const bodyGeo=new THREE.BoxGeometry(.8,.55,.4);
+  const bodyMat=new THREE.MeshStandardMaterial({color:0x111111,metalness:.8,roughness:.3});
+  const body=new THREE.Mesh(bodyGeo,bodyMat);
+  camGroup.add(body);
+  // Lente
+  const lensGeo=new THREE.CylinderGeometry(.18,.2,.22,32);
+  const lensMat=new THREE.MeshStandardMaterial({color:0x0a0a0a,metalness:.9,roughness:.1});
+  const lens=new THREE.Mesh(lensGeo,lensMat);
+  lens.rotation.x=Math.PI/2;
+  lens.position.z=.28;
+  camGroup.add(lens);
+  // Anillo lente
+  const ringGeo=new THREE.TorusGeometry(.2,.02,16,32);
+  const ring=new THREE.Mesh(ringGeo,gold);
+  ring.position.z=.32;
+  camGroup.add(ring);
+  // Flash
+  const flashGeo=new THREE.BoxGeometry(.18,.1,.05);
+  const flash=new THREE.Mesh(flashGeo,gold);
+  flash.position.set(.1,.35,.05);
+  camGroup.add(flash);
+  camGroup.position.set(3.5,1.5,-1);
+  camGroup.rotation.set(.2,-.4,.1);
+  objects.push({mesh:camGroup,rx:.001,ry:.004,rz:.001,floatSpeed:.25,floatAmp:.2,phase:1.5});
+  scene.add(camGroup);
+
+  // ── COPA DE CHAMPÁN ──
+  const champGroup=new THREE.Group();
+  // Copa (cono)
+  const copaGeo=new THREE.ConeGeometry(.2,.4,32,1,true);
+  const copaMat=new THREE.MeshStandardMaterial({color:0xC49A4A,metalness:.7,roughness:.2,transparent:true,opacity:.6,side:THREE.DoubleSide});
+  const copa=new THREE.Mesh(copaGeo,copaMat);
+  copa.position.y=.3;
+  copa.rotation.x=Math.PI;
+  champGroup.add(copa);
+  // Pie (cilindro fino)
+  const pieGeo=new THREE.CylinderGeometry(.015,.015,.35,16);
+  const pie=new THREE.Mesh(pieGeo,gold);
+  pie.position.y=.05;
+  champGroup.add(pie);
+  // Base
+  const baseGeo=new THREE.CylinderGeometry(.12,.12,.03,32);
+  const base2=new THREE.Mesh(baseGeo,gold);
+  base2.position.y=-.12;
+  champGroup.add(base2);
+  champGroup.position.set(-4,-.5,-1.5);
+  champGroup.rotation.set(0,.3,.05);
+  objects.push({mesh:champGroup,rx:.001,ry:.005,rz:.002,floatSpeed:.3,floatAmp:.25,phase:2.2});
+  scene.add(champGroup);
+
+  // ── CONFETI DORADO ──
+  for(let i=0;i<20;i++){
+    const geo=new THREE.BoxGeometry(.04,.08,.004);
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xC49A4A,metalness:.8,roughness:.2}));
+    m.position.set((Math.random()-.5)*16,(Math.random()-.5)*10,(Math.random()-.5)*4-2);
+    m.rotation.set(Math.random()*Math.PI*2,Math.random()*Math.PI*2,Math.random()*Math.PI*2);
+    objects.push({mesh:m,rx:.01+Math.random()*.02,ry:.008+Math.random()*.015,rz:.012+Math.random()*.018,floatSpeed:.6+Math.random()*.8,floatAmp:.3+Math.random()*.5,phase:Math.random()*Math.PI*2});
+    scene.add(m);
+  }
+
+  // ── FLORES (geometría abstracta) ──
+  for(let i=0;i<4;i++){
+    const petalGroup=new THREE.Group();
+    for(let p=0;p<6;p++){
+      const petalGeo=new THREE.SphereGeometry(.1,.12,.8);
+      const petal=new THREE.Mesh(petalGeo,new THREE.MeshStandardMaterial({color:p%2===0?0xC49A4A:0xe8c97a,metalness:.5,roughness:.4}));
+      const angle=(p/6)*Math.PI*2;
+      petal.position.set(Math.cos(angle)*.18,Math.sin(angle)*.18,0);
+      petal.scale.set(1,.6,1);
+      petalGroup.add(petal);
+    }
+    // Centro
+    const centerGeo=new THREE.SphereGeometry(.08,16,16);
+    const center=new THREE.Mesh(centerGeo,new THREE.MeshStandardMaterial({color:0xffd700,metalness:.6,roughness:.3}));
+    petalGroup.add(center);
+    petalGroup.position.set((Math.random()-.5)*13,(Math.random()-.5)*9,(Math.random()-.5)*3-2);
+    objects.push({mesh:petalGroup,rx:.002,ry:.006+Math.random()*.008,rz:.003+Math.random()*.005,floatSpeed:.4+Math.random()*.3,floatAmp:.2+Math.random()*.2,phase:Math.random()*Math.PI*2});
+    scene.add(petalGroup);
+  }
+
+  // ── PARTÍCULAS BRILLANTES ──
+  const partGeo=new THREE.BufferGeometry();
+  const partCount=200;
+  const positions=new Float32Array(partCount*3);
+  for(let i=0;i<partCount;i++){
+    positions[i*3]=(Math.random()-.5)*20;
+    positions[i*3+1]=(Math.random()-.5)*14;
+    positions[i*3+2]=(Math.random()-.5)*8-4;
+  }
+  partGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  const partMat=new THREE.PointsMaterial({color:0xC49A4A,size:.04,transparent:true,opacity:.6});
+  const particles=new THREE.Points(partGeo,partMat);
+  scene.add(particles);
+
+  // ── MOUSE PARALLAX ──
+  let targetX=0,targetY=0;
+  document.addEventListener('mousemove',e=>{
+    targetX=(e.clientX/innerWidth-.5)*.8;
+    targetY=-(e.clientY/innerHeight-.5)*.8;
+  },{passive:true});
+
+  // ── RESIZE ──
+  window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  // ── ANIMATE ──
+  const clock=new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t=clock.getElapsedTime();
+    const scrollFraction=scrollY/(document.body.scrollHeight-innerHeight);
+
+    // Camera mouse parallax
+    camera.position.x+=(targetX-camera.position.x)*.04;
+    camera.position.y+=(targetY-camera.position.y)*.04;
+    camera.lookAt(scene.position);
+
+    // Animar objetos
+    objects.forEach(o=>{
+      o.mesh.rotation.x+=o.rx;
+      o.mesh.rotation.y+=o.ry;
+      o.mesh.rotation.z+=o.rz;
+      o.mesh.position.y+=Math.sin(t*o.floatSpeed+o.phase)*o.floatAmp*.01;
+    });
+
+    // Partículas rotación
+    particles.rotation.y=t*.03;
+    particles.rotation.x=t*.015;
+
+    // Scroll parallax en cámara
+    camera.position.z=5-scrollFraction*2;
+
+    // Luz parpadeante
+    pointLight.intensity=1.2+Math.sin(t*1.5)*.2;
+
+    renderer.render(scene,camera);
+  }
+  animate();
+})();
+
+// ── PARTICLES 2D HERO ──
+const ph=document.getElementById('particles-hero');
+for(let i=0;i<28;i++){
+  const p=document.createElement('div');
+  p.className='gp';
+  const s=1+Math.random()*2.5;
+  p.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;--d:${5+Math.random()*9}s;--dl:${Math.random()*6}s;--dx:${(Math.random()-.5)*120}px;`;
+  ph.appendChild(p);
+}
+
+// ── PANELS & DOTS ──
+const panels=document.querySelectorAll('.panel[data-idx]');
+const pdEl=document.getElementById('pdots');
+panels.forEach((_,i)=>{
+  const d=document.createElement('div');
+  d.className='p-dot'+(i===0?' on':'');
+  d.addEventListener('click',()=>panels[i].scrollIntoView({behavior:'smooth'}));
+  pdEl.appendChild(d);
+});
+const allDots=document.querySelectorAll('.p-dot');
+
+// ── SCROLL REVEAL + DOTS ──
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const idx=parseInt(e.target.dataset.idx);
+      allDots.forEach((d,i)=>d.classList.toggle('on',i===idx));
+      e.target.querySelectorAll('.sr').forEach(el=>el.classList.add('vis'));
+    }
+  });
+},{threshold:.25});
+panels.forEach(p=>io.observe(p));
+
+// primer panel activo
+setTimeout(()=>document.querySelectorAll('#p1 .sr').forEach(el=>el.classList.add('vis')),200);
+</script>
+</body>
+</html>
